@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meezan-cache-v2';
+const CACHE_NAME = 'meezan-cache-v1';
 const urlsToCache = [
   'index.html',
   'style.css',
