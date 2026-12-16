@@ -23,7 +23,9 @@ let appState = {
     waterLog: {},
     weightLog: [],
     customFoods: [],
-    favorites: []
+    favorites: [],
+    profile: { name: '', age: '', height: '' },
+    reminders: []
 };
 
 let currentActiveMeal = 'breakfast';
@@ -35,6 +37,7 @@ window.addEventListener('DOMContentLoaded', () => {
     checkAndAutoResetForNewDay(); // فحص وتصفير تلقائي إذا كان يوماً جديداً
     initAppUI();
     renderAll();
+    initializeNewFeatures();
     
     // المراقبة المستمرة للتاريخ (إذا ترك المستخدم الصفحة مفتوحة وتعدت الساعة 12 منتصف الليل)
     setInterval(checkAndAutoResetForNewDay, 60000);
@@ -133,13 +136,10 @@ function switchPage(pageId, event) {
 }
 
 function initAppUI() {
-    const hour = new Date().getHours();
-    let greeting = "مرحباً بك";
-    if (hour >= 4 && hour < 12) greeting = "صباح الخير، بطلنا ☀️";
-    else if (hour >= 12 && hour < 17) greeting = "طاب يومك، استمر بقوة ⚡";
-    else greeting = "مساء الخير، وجبة هادئة ومريحة 🌙";
-
-    document.getElementById('header-greeting').textContent = greeting;
+    const name = appState.profile?.name?.trim();
+    document.getElementById('header-greeting').textContent = name ? `مرحباً ${name}` : 'مرحباً بك في ميزان';
+    const desc=document.getElementById('profile-goal-desc');
+    if(desc){const h=Number(appState.profile?.height),w=Number(appState.weightLog?.slice(-1)[0]?.weight);const bmi=(h>0&&w>0)?(w/((h/100)**2)).toFixed(1):'—';desc.textContent=`العمر: ${appState.profile?.age||'—'} سنة · الطول: ${h||'—'} سم · مؤشر الكتلة: ${bmi}`;}
     document.getElementById('setting-target-cals').value = appState.settings.targetCals;
     document.getElementById('setting-target-water').value = appState.settings.targetWater;
 }
@@ -661,3 +661,153 @@ function resetAllData() {
         location.reload();
     }
 }
+
+/* ميزان: الإضافات الجديدة */
+let barcodeScannerInstance = null;
+let parsedMealTemp = null;
+function initializeNewFeatures(){
+  appState.profile ||= {name:'',age:'',height:''}; appState.reminders ||= [];
+  const profile=appState.profile;
+  ['name','age','height'].forEach(k=>{const el=document.getElementById(`profile-${k}-input`); if(el) el.value=profile[k]||'';});
+  const theme=appState.settings.darkMode===false?'light':'dark'; setTheme(theme,false);
+  if(!profile.name || !profile.age || !profile.height) showOnboarding();
+  renderReminders(); setInterval(checkReminders,30000);
+}
+function showOnboarding(){
+  if(document.getElementById('onboarding-modal')) return;
+  const modal=document.createElement('div'); modal.id='onboarding-modal'; modal.className='modal-overlay active';
+  modal.innerHTML=`<div class="modal-card-box"><h2>أهلاً بك في ميزان</h2><p>خلّنا نتعرف عليك أولاً</p><div class="form-group-item"><label>اسمك</label><input id="welcome-name" placeholder="اكتب اسمك" required></div><div class="form-row-dual"><div class="form-group-item"><label>عمرك</label><input id="welcome-age" type="number" min="5" max="100" placeholder="العمر"></div><div class="form-group-item"><label>طولك (سم)</label><input id="welcome-height" type="number" min="80" max="230" placeholder="الطول"></div></div><div class="form-group-item"><label>وزنك الحالي (كجم)</label><input id="welcome-weight" type="number" min="10" max="350" step="0.1" placeholder="الوزن"></div><button class="btn-primary-glow full-width-btn" onclick="saveOnboarding()">ابدأ استخدام ميزان</button></div>`;
+  document.body.appendChild(modal);
+}
+function saveOnboarding(){
+  const name=document.getElementById('welcome-name').value.trim(), age=+document.getElementById('welcome-age').value, height=+document.getElementById('welcome-height').value, weight=+document.getElementById('welcome-weight').value;
+  if(!name||!age||!height||!weight){showToast('أكمل البيانات المطلوبة');return;}
+  appState.profile={name,age,height}; if(!appState.weightLog.length) appState.weightLog.push({date:appState.currentDate,weight}); saveAppState();
+  document.getElementById('onboarding-modal').remove(); initAppUI(); renderAll(); initializeNewFeatures();
+}
+function saveProfile(){
+  appState.profile={name:document.getElementById('profile-name-input').value.trim(),age:document.getElementById('profile-age-input').value,height:document.getElementById('profile-height-input').value}; saveAppState(); initAppUI();
+}
+function setTheme(theme,save=true){
+  document.body.classList.toggle('light-theme',theme==='light'); document.body.classList.toggle('dark-theme',theme!=='light');
+  if(save){appState.settings.darkMode=theme!=='light';saveAppState();}
+  const choice=document.getElementById('theme-choice'); if(choice) choice.value=theme;
+}
+function openBarcodeScanner(){document.getElementById('barcode-modal').classList.add('active');}
+async function startBarcodeScan(){
+  if(!window.Html5Qrcode){showToast('تعذر تحميل قارئ الباركود');return;}
+  try{if(barcodeScannerInstance){await barcodeScannerInstance.stop().catch(()=>{});}
+    barcodeScannerInstance=new Html5Qrcode('barcode-reader');
+    await barcodeScannerInstance.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:130}},async code=>{document.getElementById('barcode-value').value=code; await barcodeScannerInstance.stop(); lookupBarcode();});
+  }catch(e){showToast('اسمح للمتصفح باستخدام الكاميرا وتأكد من HTTPS');}
+}
+async function lookupBarcode(){
+ const code=document.getElementById('barcode-value').value.trim(); if(!code){showToast('أدخل رقم الباركود');return;}
+ const box=document.getElementById('meal-text-results'); box.classList.remove('hidden'); box.innerHTML='جاري البحث في قاعدة Open Food Facts…';
+ try{const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);const j=await r.json();if(j.status!==1)throw Error('not found');const p=j.product,n=p.nutriments||{};
+  const item={name:p.product_name||p.product_name_ar||'منتج غذائي',quantity:100,cals:+(n['energy-kcal_100g']||0),protein:+(n.proteins_100g||0),carbs:+(n.carbohydrates_100g||0),fat:+(n.fat_100g||0)};
+  showFoodResult([item],`<h3>${escapeHtml(item.name)}</h3><p>لكل 100 جم: ${item.cals} سعرة · بروتين ${item.protein}جم · كربوهيدرات ${item.carbs}جم · دهون ${item.fat}جم</p><p>المصدر: Open Food Facts</p><button class="btn-primary-glow full-width-btn" onclick="addParsedMeal('breakfast')">إضافة للسجل</button>`);
+ }catch(e){box.innerHTML='لم نعثر على المنتج أو لا تتوفر بياناته الغذائية. جرّب البحث بالاسم.';}
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const foodSearchAliases = [
+ {keys:['بيضتين','بيضتان','بيض'],q:'egg whole raw',name:'بيض كامل',base:50},
+ {keys:['بيضة','بيضه'],q:'egg whole raw',name:'بيضة',base:50},
+ {keys:['فخذ دجاج','ورك دجاج'],q:'chicken thigh cooked',name:'فخذ دجاج مطهو',base:100},
+ {keys:['صدر دجاج','دجاج'],q:'chicken breast cooked',name:'دجاج مطهو',base:100},
+ {keys:['رز','أرز'],q:'rice white cooked',name:'أرز أبيض مطبوخ',base:100},
+ {keys:['مكرونة','معكرونة'],q:'pasta cooked',name:'مكرونة مطبوخة',base:100},
+ {keys:['بطاطس','بطاطا'],q:'potato cooked',name:'بطاطس مطبوخة',base:100},
+ {keys:['موز'],q:'banana raw',name:'موز',base:118},
+ {keys:['تفاح'],q:'apple raw',name:'تفاح',base:182},
+ {keys:['خبز'],q:'bread white',name:'خبز أبيض',base:100},
+ {keys:['حليب'],q:'milk whole',name:'حليب كامل الدسم',base:100},
+ {keys:['تونة'],q:'tuna canned water',name:'تونة بالماء',base:100},
+ {keys:['لحم'],q:'beef cooked',name:'لحم مطهو',base:100},
+ {keys:['سمك'],q:'fish cooked',name:'سمك مطهو',base:100},
+ {keys:['شوفان'],q:'oats dry',name:'شوفان',base:100},
+ {keys:['زبادي','روب'],q:'yogurt plain',name:'زبادي سادة',base:100},
+ {keys:['جبن','جبنة'],q:'cheese cheddar',name:'جبن',base:100}
+];
+function quantityForIngredient(text, alias) {
+ const escaped=alias.keys[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const before=new RegExp('(\\d+(?:\\.\\d+)?)\\s*(?:'+escaped+')').exec(text);
+ const gramMatch=new RegExp(escaped+'[^،؛\\n]{0,18}?(\\d+(?:\\.\\d+)?)\\s*(?:قرام|جرام|غرام|جم|g)').exec(text);
+ if(gramMatch) return +gramMatch[1];
+ if(before && ['بيضتين','بيضتان','بيضة','بيضه'].some(k=>alias.keys.includes(k))) return +before[1]*50;
+ if(alias.keys.includes('بيضتين')||alias.keys.includes('بيضتان')) return 100;
+ if(alias.keys.includes('بيضة')||alias.keys.includes('بيضه')) return 50;
+ return alias.base;
+}
+async function fetchUSDAFood(query) {
+ const url=`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&query=${encodeURIComponent(query)}&pageSize=8&dataType=Foundation,SR%20Legacy`;
+ const response=await fetch(url);
+ if(!response.ok) throw new Error('USDA unavailable');
+ const data=await response.json();
+ const foods=data.foods||[];
+ const food=foods.find(x=>x.foodNutrients?.some(n=>/Energy|Protein|Carbohydrate, by difference|Total lipid \\(fat\\)/i.test(n.nutrientName||'')))||foods[0];
+ if(!food) throw new Error('No result');
+ const nutrients=food.foodNutrients||[];
+ const find=(re)=>{const n=nutrients.find(x=>re.test(x.nutrientName||''));return Number(n?.value)||0;};
+ return {cals:find(/Energy/i),protein:find(/^Protein/i),carbs:find(/Carbohydrate, by difference/i),fat:find(/Total lipid/i),source:'USDA FoodData Central',foodName:food.description};
+}
+async function analyzeMealText(){
+ const raw=document.getElementById('meal-description').value.trim();
+ if(!raw){showToast('اكتب مكونات الوجبة');return;}
+ const box=document.getElementById('meal-text-results');
+ box.classList.remove('hidden');box.innerHTML='<p>جاري البحث عن كل مكوّن في قاعدة USDA FoodData Central…</p>';
+ const normalized=raw.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
+ const found=foodSearchAliases.filter(a=>a.keys.some(k=>normalized.includes(k)));
+ if(!found.length){box.innerHTML='<p>لم أتعرف على مكونات الوصف. جرّب كتابة اسم كل مكوّن بوضوح مع كميته.</p>';return;}
+ const results=[];const failures=[];
+ for(const a of found){
+  const grams=quantityForIngredient(normalized,a);
+  try{
+   const n=await fetchUSDAFood(a.q),factor=grams/100;
+   results.push({name:a.name,quantity:grams,cals:Math.round(n.cals*factor),protein:+(n.protein*factor).toFixed(1),carbs:+(n.carbs*factor).toFixed(1),fat:+(n.fat*factor).toFixed(1),source:n.source});
+  }catch(e){failures.push(a.name);}
+ }
+ if(!results.length){box.innerHTML='<p>تعذر الاتصال بقاعدة USDA. تحقق من الإنترنت وحاول مجدداً.</p>';return;}
+ parsedMealTemp=results;const sum=k=>results.reduce((v,x)=>v+x[k],0);
+ const total=`<h3>نتيجة البحث الغذائي</h3>${results.map(x=>`<p>${escapeHtml(x.name)} — ${x.quantity} جم: ${x.cals} سعرة</p>`).join('')}<hr><p><b>الإجمالي: ${sum('cals')} سعرة</b></p><p>بروتين ${sum('protein').toFixed(1)} جم · كربوهيدرات ${sum('carbs').toFixed(1)} جم · دهون ${sum('fat').toFixed(1)} جم</p>${failures.length?`<p>لم يتم العثور على: ${failures.map(escapeHtml).join('، ')}</p>`:''}<p class="text-sub-info">المصدر: USDA FoodData Central. النتائج تعتمد على أقرب تطابق متاح، وقد تختلف حسب طريقة التحضير.</p><button class="btn-primary-glow full-width-btn" onclick="addParsedMeal('breakfast')">إضافة الوجبة للسجل</button><button class="btn-sub-water full-width-btn" onclick="useParsedMealOnce()">استخدام مرة واحدة</button>`;
+ box.innerHTML=total;
+}
+function showFoodResult(items,html){const box=document.getElementById('meal-text-results');box.classList.remove('hidden');box.innerHTML=html;}
+function addParsedMeal(meal){if(!parsedMealTemp||!parsedMealTemp.length)return;const day=getCurrentDayData();parsedMealTemp.forEach(x=>day[meal].push({...x}));saveAppState();renderAll();closeBarcodeScanner();showToast('تمت إضافة الوجبة');}
+function useParsedMealOnce(){if(!parsedMealTemp)return;const sum=k=>parsedMealTemp.reduce((a,x)=>a+x[k],0);showToast(`الوجبة: ${sum('cals')} سعرة · بروتين ${sum('protein').toFixed(1)}جم · دهون ${sum('fat').toFixed(1)}جم`);}
+function closeBarcodeScanner(){if(barcodeScannerInstance){barcodeScannerInstance.stop().catch(()=>{});barcodeScannerInstance=null;}closeModal('barcode-modal');}
+async function enableNotifications(){
+ if(!('Notification' in window)){showToast('المتصفح لا يدعم الإشعارات');return;}
+ try{const permission=await Notification.requestPermission();showToast(permission==='granted'?'تم السماح بإشعارات ميزان':'لم يتم السماح بالإشعارات');}
+ catch(e){showToast('تعذر تفعيل الإشعارات');}
+}
+function addReminder(){
+ const name=document.getElementById('reminder-name').value.trim(),time=document.getElementById('reminder-time').value,type=document.getElementById('reminder-type').value;
+ if(!name||!time){showToast('اكتب اسم التذكير وحدد الوقت');return;}
+ appState.reminders.push({id:Date.now(),name,time,type,last:''});saveAppState();renderReminders();
+ document.getElementById('reminder-name').value='';showToast('تم حفظ المنبه. فعّل إشعارات الجهاز لاستلام التنبيه.');
+}
+function renderReminders(){
+ const el=document.getElementById('reminders-list');if(!el)return;
+ el.innerHTML=appState.reminders.length?appState.reminders.map(r=>`<div class="food-item-card-row reminder-row"><span>${escapeHtml(r.name)} · ${r.time}</span><button class="reminder-delete-btn" onclick="deleteReminder(${r.id})">حذف</button></div>`).join(''):'<p class="text-sub-info">لا توجد منبهات</p>';
+}
+function deleteReminder(id){appState.reminders=appState.reminders.filter(r=>r.id!==id);saveAppState();renderReminders();}
+function notifyReminder(title,body){
+ showToast(body);
+ if('Notification'in window&&Notification.permission==='granted'){
+  try{if('serviceWorker'in navigator&&navigator.serviceWorker.controller){
+   navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,icon:'icon.png',tag:'meezan-'+Date.now(),renotify:false}));
+  }else new Notification(title,{body,icon:'icon.png'});}catch(e){}
+ }
+}
+function checkReminders(){
+ const now=new Date(),time=now.toTimeString().slice(0,5),today=getFormattedDate(now);
+ (appState.reminders||[]).forEach(r=>{
+  if(r.time===time&&r.last!==today){
+   r.last=today;notifyReminder('ميزان',`حان وقت ${r.type==='water'?'شرب الماء':'الوجبة'}: ${r.name}`);saveAppState();
+  }
+ });
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReminders();});
+window.addEventListener('focus',checkReminders);
+
