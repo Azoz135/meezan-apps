@@ -559,3 +559,57 @@ body {
     .mobile-nav-btn.active { color: var(--accent-emerald); }
     .ai-floating-scan-btn { bottom: 75px; left: 20px; right: 20px; justify-content: center; }
 }
+/* ثيم فاتح متناسق لجميع مكونات ميزان */
+body.light-theme {
+  --bg-base:#f3f6fb; --card-surface:#ffffff; --card-surface-hover:#edf2f8;
+  --text-primary:#172033; --text-secondary:#64748b; --border-color:rgba(15,23,42,.12);
+  --shadow-premium:0 8px 24px rgba(15,23,42,.08);
+  background:var(--bg-base); color:var(--text-primary);
+}
+body.light-theme .card, body.light-theme .modal-card-box, body.light-theme .desktop-sidebar,
+body.light-theme .mobile-bottom-nav, body.light-theme .date-navigator-card,
+body.light-theme .food-item-card-row, body.light-theme .settings-group-card,
+body.light-theme .search-input-wrapper, body.light-theme input, body.light-theme textarea,
+body.light-theme select {background:#fff!important;color:#172033!important;border-color:rgba(15,23,42,.13)!important;}
+body.light-theme .app-layout-wrapper, body.light-theme .app-main-content,
+body.light-theme .app-content-body, body.light-theme .page-view {background:var(--bg-base)!important;color:var(--text-primary)!important;}
+body.light-theme .sidebar-item, body.light-theme .mobile-nav-btn {color:#475569;}
+body.light-theme .sidebar-item.active, body.light-theme .mobile-nav-btn.active {color:#059669;}
+body.light-theme .ai-banner-premium {background:linear-gradient(110deg,#e7f8f1,#dff3ed)!important;color:#123b32!important;border:1px solid #b8e7d5;}
+body.light-theme .ai-banner-premium p, body.light-theme .page-header-title p {color:#526477!important;}
+#onboarding-modal {z-index:1000000;background:rgba(2,6,23,.82);backdrop-filter:blur(10px);}
+#onboarding-modal .modal-card-box {max-width:480px;width:calc(100% - 28px);}
+#barcode-reader {overflow:hidden;border-radius:14px;margin:10px 0;}
+#meal-text-results {margin-top:14px;padding:14px;border:1px solid var(--border-color);border-radius:14px;line-height:1.9;background:var(--card-surface);}
+#meal-text-results button {margin-top:10px;}
+body.light-theme #meal-text-results {background:#fff;color:#172033;}
+
+
+/* توحيد عناصر الإدخال الأصلية مع هوية ميزان */
+:root { color-scheme: dark; }
+body.light-theme { color-scheme: light; }
+input, textarea, select, button { font: inherit; }
+input, textarea, select {
+ color:var(--text-primary)!important;
+ background:var(--card-surface)!important;
+ border:1px solid var(--border-color)!important;
+ border-radius:12px!important;
+ accent-color:var(--accent-emerald);
+}
+input:focus, textarea:focus, select:focus {
+ outline:2px solid rgba(16,185,129,.35)!important;
+ border-color:var(--accent-emerald)!important;
+}
+select {
+ appearance:none; -webkit-appearance:none;
+ min-height:44px; padding:10px 38px 10px 14px!important;
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;
+ background-repeat:no-repeat!important; background-position:left 13px center!important;
+}
+select option {background:#111b2d;color:#f8fafc;}
+body.light-theme select option {background:#fff;color:#172033;}
+input[type="time"] { min-height:44px; }
+input[type="time"]::-webkit-calendar-picker-indicator {filter:invert(.65);opacity:.9;}
+body.light-theme input[type="time"]::-webkit-calendar-picker-indicator {filter:none;}
+.reminder-row {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.reminder-delete-btn {background:rgba(239,68,68,.12)!important;color:#f87171!important;border:1px solid rgba(239,68,68,.3)!important;border-radius:9px!important;padding:7px 12px!important;}
