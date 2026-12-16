@@ -50,21 +50,100 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // ميزة الترسيت والتصفير التلقائي عند بداية يوم جديد
 function checkAndAutoResetForNewDay() {
-    const todayStr = getFormattedDate(new Date());
-    
-    // إذا تغير التاريخ الفعلي للتقويم عن تاريخ التطبيق الحالي
-    if (appState.currentDate !== todayStr) {
-        appState.currentDate = todayStr;
+    const today = getFormattedDate(new Date());
 
-        // تهيئة بيانات السعرات لليوم الجديد بـ 0
-        if (!appState.daysData[todayStr]) {
-            appState.daysData[todayStr] = {
-                breakfast: [],
-                lunch: [],
-                dinner: [],
-                snacks: []
-            };
-        }
+    appState.daysData ||= {};
+    appState.waterLog ||= {};
+
+    // تاريخ آخر تصفير فعلي، مستقل عن التنقل بين الأيام
+    const lastReset = appState.lastDailyResetDate || appState.currentDate || today;
+
+    // التصفير عند بداية يوم جديد
+    if (lastReset !== today) {
+
+        // تصفير وجبات اليوم الجديد فقط
+        appState.daysData[today] = {
+            breakfast: [],
+            lunch: [],
+            dinner: [],
+            snacks: []
+        };
+
+        // تصفير الماء لليوم الجديد
+        appState.waterLog[today] = 0;
+
+        // حفظ تاريخ التصفير
+        appState.lastDailyResetDate = today;
+        appState.currentDate = today;
+
+        saveAppState();
+        renderAll();
+
+        showToast('بدأ يوم جديد! تم تصفير سجل السعرات والماء.');
+        return;
+    }
+
+    // أول تشغيل بعد التحديث: لا تحذف البيانات الموجودة
+    if (!appState.lastDailyResetDate) {
+        appState.lastDailyResetDate = today;
+    }
+
+    if (!appState.daysData[today]) {
+        appState.daysData[today] = {
+            breakfast: [],
+            lunch: [],
+            dinner: [],
+            snacks: []
+        };
+    }
+
+    if (appState.waterLog[today] === undefined) {
+        appState.waterLog[today] = 0;
+    }
+
+    saveAppState();
+}
+
+// حفظ جميع البيانات بشكل دائم
+function saveAppState() {
+    localStorage.setItem(
+        'meezan_app_state',
+        JSON.stringify(appState)
+    );
+}
+
+// استرجاع البيانات دون حذف الملف الشخصي
+function loadAppState() {
+    const saved = localStorage.getItem('meezan_app_state');
+
+    if (!saved) return;
+
+    try {
+        const data = JSON.parse(saved);
+
+        appState = {
+            ...appState,
+            ...data,
+            settings: {
+                ...appState.settings,
+                ...(data.settings || {})
+            },
+            profile: {
+                ...appState.profile,
+                ...(data.profile || {})
+            },
+            daysData: data.daysData || {},
+            waterLog: data.waterLog || {},
+            weightLog: data.weightLog || [],
+            customFoods: data.customFoods || [],
+            favorites: data.favorites || [],
+            reminders: data.reminders || []
+        };
+
+    } catch (error) {
+        console.error('خطأ في استرجاع بيانات ميزان:', error);
+    }
+}
 
         // تهيئة سجل الماء لليوم الجديد بـ 0
         if (appState.waterLog[todayStr] === undefined) {
