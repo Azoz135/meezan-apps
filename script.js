@@ -38,7 +38,20 @@ window.addEventListener('DOMContentLoaded', () => {
     initAppUI();
     renderAll();
     initializeNewFeatures();
-    
+
+    // ربط أزرار الباركود بمستمعات مباشرة لضمان عملها على متصفحات الجوال
+    const barcodeFloatingButton = document.getElementById('barcode-floating-button');
+    const barcodeBannerButton = document.getElementById('barcode-banner-button');
+    if (barcodeFloatingButton) barcodeFloatingButton.addEventListener('click', openBarcodeScanner);
+    if (barcodeBannerButton) barcodeBannerButton.addEventListener('click', openBarcodeScanner);
+
+    // تسجيل وتحديث Service Worker بعد نشر النسخة الجديدة
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+            .then(registration => registration.update())
+            .catch(error => console.warn('تعذر تحديث ميزان:', error));
+    }
+
     // المراقبة المستمرة للتاريخ (إذا ترك المستخدم الصفحة مفتوحة وتعدت الساعة 12 منتصف الليل)
     setInterval(checkAndAutoResetForNewDay, 60000);
 
@@ -50,100 +63,21 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // ميزة الترسيت والتصفير التلقائي عند بداية يوم جديد
 function checkAndAutoResetForNewDay() {
-    const today = getFormattedDate(new Date());
+    const todayStr = getFormattedDate(new Date());
+    
+    // إذا تغير التاريخ الفعلي للتقويم عن تاريخ التطبيق الحالي
+    if (appState.currentDate !== todayStr) {
+        appState.currentDate = todayStr;
 
-    appState.daysData ||= {};
-    appState.waterLog ||= {};
-
-    // تاريخ آخر تصفير فعلي، مستقل عن التنقل بين الأيام
-    const lastReset = appState.lastDailyResetDate || appState.currentDate || today;
-
-    // التصفير عند بداية يوم جديد
-    if (lastReset !== today) {
-
-        // تصفير وجبات اليوم الجديد فقط
-        appState.daysData[today] = {
-            breakfast: [],
-            lunch: [],
-            dinner: [],
-            snacks: []
-        };
-
-        // تصفير الماء لليوم الجديد
-        appState.waterLog[today] = 0;
-
-        // حفظ تاريخ التصفير
-        appState.lastDailyResetDate = today;
-        appState.currentDate = today;
-
-        saveAppState();
-        renderAll();
-
-        showToast('بدأ يوم جديد! تم تصفير سجل السعرات والماء.');
-        return;
-    }
-
-    // أول تشغيل بعد التحديث: لا تحذف البيانات الموجودة
-    if (!appState.lastDailyResetDate) {
-        appState.lastDailyResetDate = today;
-    }
-
-    if (!appState.daysData[today]) {
-        appState.daysData[today] = {
-            breakfast: [],
-            lunch: [],
-            dinner: [],
-            snacks: []
-        };
-    }
-
-    if (appState.waterLog[today] === undefined) {
-        appState.waterLog[today] = 0;
-    }
-
-    saveAppState();
-}
-
-// حفظ جميع البيانات بشكل دائم
-function saveAppState() {
-    localStorage.setItem(
-        'meezan_app_state',
-        JSON.stringify(appState)
-    );
-}
-
-// استرجاع البيانات دون حذف الملف الشخصي
-function loadAppState() {
-    const saved = localStorage.getItem('meezan_app_state');
-
-    if (!saved) return;
-
-    try {
-        const data = JSON.parse(saved);
-
-        appState = {
-            ...appState,
-            ...data,
-            settings: {
-                ...appState.settings,
-                ...(data.settings || {})
-            },
-            profile: {
-                ...appState.profile,
-                ...(data.profile || {})
-            },
-            daysData: data.daysData || {},
-            waterLog: data.waterLog || {},
-            weightLog: data.weightLog || [],
-            customFoods: data.customFoods || [],
-            favorites: data.favorites || [],
-            reminders: data.reminders || []
-        };
-
-    } catch (error) {
-        console.error('خطأ في استرجاع بيانات ميزان:', error);
-    }
-}
+        // تهيئة بيانات السعرات لليوم الجديد بـ 0
+        if (!appState.daysData[todayStr]) {
+            appState.daysData[todayStr] = {
+                breakfast: [],
+                lunch: [],
+                dinner: [],
+                snacks: []
+            };
+        }
 
         // تهيئة سجل الماء لليوم الجديد بـ 0
         if (appState.waterLog[todayStr] === undefined) {
@@ -772,7 +706,13 @@ function setTheme(theme,save=true){
   if(save){appState.settings.darkMode=theme!=='light';saveAppState();}
   const choice=document.getElementById('theme-choice'); if(choice) choice.value=theme;
 }
-function openBarcodeScanner(){document.getElementById('barcode-modal').classList.add('active');}
+function openBarcodeScanner(){
+  const modal=document.getElementById('barcode-modal');
+  if(!modal){showToast('تعذر فتح نافذة الباركود');return;}
+  modal.classList.add('active');
+  document.body.style.overflow='hidden';
+}
+
 async function startBarcodeScan(){
   if(!window.Html5Qrcode){showToast('تعذر تحميل قارئ الباركود');return;}
   try{if(barcodeScannerInstance){await barcodeScannerInstance.stop().catch(()=>{});}
@@ -854,7 +794,12 @@ async function analyzeMealText(){
 function showFoodResult(items,html){const box=document.getElementById('meal-text-results');box.classList.remove('hidden');box.innerHTML=html;}
 function addParsedMeal(meal){if(!parsedMealTemp||!parsedMealTemp.length)return;const day=getCurrentDayData();parsedMealTemp.forEach(x=>day[meal].push({...x}));saveAppState();renderAll();closeBarcodeScanner();showToast('تمت إضافة الوجبة');}
 function useParsedMealOnce(){if(!parsedMealTemp)return;const sum=k=>parsedMealTemp.reduce((a,x)=>a+x[k],0);showToast(`الوجبة: ${sum('cals')} سعرة · بروتين ${sum('protein').toFixed(1)}جم · دهون ${sum('fat').toFixed(1)}جم`);}
-function closeBarcodeScanner(){if(barcodeScannerInstance){barcodeScannerInstance.stop().catch(()=>{});barcodeScannerInstance=null;}closeModal('barcode-modal');}
+function closeBarcodeScanner(){
+  if(barcodeScannerInstance){barcodeScannerInstance.stop().catch(()=>{});barcodeScannerInstance=null;}
+  closeModal('barcode-modal');
+  document.body.style.overflow='';
+}
+
 async function enableNotifications(){
  if(!('Notification' in window)){showToast('المتصفح لا يدعم الإشعارات');return;}
  try{const permission=await Notification.requestPermission();showToast(permission==='granted'?'تم السماح بإشعارات ميزان':'لم يتم السماح بالإشعارات');}
