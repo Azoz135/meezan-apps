@@ -60,7 +60,7 @@
                 </button>
             </nav>
             <div class="sidebar-footer">
-                <button class="ai-sidebar-btn" onclick="openAiScanner()">
+                <button class="ai-sidebar-btn" onclick="openBarcodeScanner()">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                     <span>مسح بالذكاء الاصطناعي</span>
                 </button>
@@ -73,7 +73,7 @@
             <!-- رأس التطبيق العلوي -->
             <header class="app-header">
                 <div class="header-user-info">
-                    <div class="user-greeting" id="header-greeting">صباح الخير، بطلنا</div>
+                    <div class="user-greeting" id="header-greeting">مرحباً</div>
                     <h1 class="header-date-title" id="current-date-title">اليوم</h1>
                 </div>
                 <div class="header-actions">
@@ -253,7 +253,7 @@
                     </div>
 
                     <!-- زر تصوير الوجبة العائم -->
-                    <button class="ai-floating-scan-btn" onclick="openAiScanner()">
+                    <button class="ai-floating-scan-btn" onclick="openBarcodeScanner()">
                         <div class="ai-btn-glow"></div>
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                         <span>صوّر وجبتك بالذكاء الاصطناعي 📸</span>
@@ -267,11 +267,11 @@
                         <p>اختر طعامك المفضل أو أنشئ صنفاً خاصاً بك</p>
                     </div>
 
-                    <div class="ai-banner-premium" onclick="openAiScanner()">
+                    <div class="ai-banner-premium" onclick="openBarcodeScanner()">
                         <div class="ai-banner-icon">✨</div>
                         <div class="ai-banner-text">
-                            <h4>ماسح الأطعمة بالذكاء الاصطناعي الفعلي</h4>
-                            <p>صوّر طبقك لتحليل السعرات والمغذيات فوراً بدقة عالية</p>
+                            <h4>إضافة الطعام بالباركود أو الوصف</h4>
+                            <p>امسح باركود المنتج أو اكتب مكونات وجبتك</p>
                         </div>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                     </div>
@@ -382,6 +382,23 @@
                         </div>
                     </div>
                     <div class="card premium-card settings-group-card">
+                        <h3>بياناتك الشخصية</h3>
+                        <div class="form-group-item"><label>الاسم</label><input id="profile-name-input" type="text" placeholder="اسمك" onchange="saveProfile()"></div>
+                        <div class="form-row-dual"><div class="form-group-item"><label>العمر</label><input id="profile-age-input" type="number" min="5" max="100" onchange="saveProfile()"></div><div class="form-group-item"><label>الطول (سم)</label><input id="profile-height-input" type="number" min="80" max="230" onchange="saveProfile()"></div></div>
+                        <p class="text-sub-info">تُستخدم هذه البيانات لعرض مؤشر كتلة الجسم ومتابعة التغيرات، وليست لتحديد حمية تلقائية.</p>
+                    </div>
+                    <div class="card premium-card settings-group-card">
+                        <h3>المظهر</h3><div class="setting-row-item"><span>الوضع الليلي / الفاتح</span><select id="theme-choice" onchange="setTheme(this.value)"><option value="dark">داكن</option><option value="light">فاتح</option></select></div>
+                    </div>
+                    <div class="card premium-card settings-group-card">
+                        <h3>منبهات الوجبات والماء</h3>
+                        <div class="form-group-item"><label>اسم التذكير</label><input id="reminder-name" placeholder="مثال: البيض أو شرب الماء"></div>
+                        <div class="form-row-dual"><div class="form-group-item"><label>الوقت</label><input id="reminder-time" type="time"></div><div class="form-group-item"><label>النوع</label><select id="reminder-type"><option value="meal">وجبة</option><option value="water">ماء</option></select></div></div>
+                        <button class="btn-primary-glow full-width-btn" onclick="addReminder()">اعتماد المنبه</button><div id="reminders-list" class="history-list-box"></div>
+                        <button class="btn-sub-water" onclick="enableNotifications()">تفعيل إشعارات الجهاز</button>
+                        <p class="text-sub-info">تصل الإشعارات أثناء تشغيل التطبيق أو عند عودتك إليه. التنبيه في الخلفية بعد إغلاق التطبيق يتطلب خدمة Push خارجية.</p>
+                    </div>
+                    <div class="card premium-card settings-group-card">
                         <h3>الأهداف اليومية</h3>
                         <div class="setting-row-item">
                             <span>السعرات المستهدفة (سعرة)</span>
@@ -464,75 +481,15 @@
         </div>
     </div>
 
-    <!-- نافذة منبثقة: تصوير الوجبة وتحليلها بالذكاء الاصطناعي (محدثة لتציير النتائج الغذائية المختصرة) 📸 -->
-    <div id="ai-scanner-modal" class="modal-overlay">
-        <div class="modal-card-box ai-modal-box">
-            <div class="modal-header-row">
-                <h3>📸 تحليل الطبق بالذكاء الاصطناعي</h3>
-                <button class="close-modal-x" onclick="closeModal('ai-scanner-modal')">&times;</button>
-            </div>
-            <div class="ai-scanner-body">
-                <div id="ai-upload-area" class="ai-upload-box" onclick="document.getElementById('ai-file-input').click()">
-                    <div id="ai-upload-placeholder">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.5"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                        <p>اضغط لالتقاط صورة الطبق أو اختر من الألبوم</p>
-                    </div>
-                    <img id="ai-preview-img" class="ai-preview-image hidden" alt="صورة الوجبة">
-                </div>
-                <input type="file" id="ai-file-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelected(event)">
-                
-                <div id="ai-loading-box" class="ai-loading-wrapper hidden">
-                    <div class="pro-spinner"></div>
-                    <p id="ai-loading-text">جاري فحص صورة الطبق وتحليل خصائصه البصرية بدقة...</p>
-                </div>
-
-                <!-- تحذير الصورة غير الواضحة -->
-                <div id="ai-unclear-box" class="ai-unclear-wrapper hidden">
-                    <p>⚠️ الصورة غير واضحة أو الإضاءة غير كافية لتقدير الكمية بدقة.</p>
-                    <button class="btn-primary-glow full-width-btn" style="margin-top: 12px;" onclick="document.getElementById('ai-file-input').click()">إعادة التقاط صورة واضحة</button>
-                </div>
-
-                <!-- واجهة النتائج الغذائية المختصرة والفاخرة -->
-                <div id="ai-result-box" class="ai-result-wrapper hidden">
-                    <div class="ai-hero-calories-card">
-                        <span class="ai-cals-title">إجمالي السعرات الحرارية التقديرية</span>
-                        <div class="ai-cals-big-num"><span id="ai-res-cals">0</span> <small>سعرة</small></div>
-                        <span class="ai-confidence-badge" id="ai-res-confidence">مستوى الثقة: عالي</span>
-                    </div>
-
-                    <div class="ai-macros-grid-box">
-                        <div class="ai-macro-box">
-                            <span class="am-lbl">البروتين</span>
-                            <strong id="ai-res-protein">0</strong> <small>جم</small>
-                        </div>
-                        <div class="ai-macro-box">
-                            <span class="am-lbl">الكربوهيدرات</span>
-                            <strong id="ai-res-carbs">0</strong> <small>جم</small>
-                        </div>
-                        <div class="ai-macro-box">
-                            <span class="am-lbl">الدهون</span>
-                            <strong id="ai-res-fat">0</strong> <small>جم</small>
-                        </div>
-                        <div class="ai-macro-box">
-                            <span class="am-lbl">الألياف</span>
-                            <strong id="ai-res-fiber">0</strong> <small>جم</small>
-                        </div>
-                    </div>
-
-                    <!-- إمكانية تعديل القيم أو الحفظ -->
-                    <div class="form-group-item" style="margin-top: 15px;">
-                        <label>اختر الوجبة للإضافة إليها:</label>
-                        <select id="ai-target-meal" class="select-dropdown-styled">
-                            <option value="breakfast">إفطار</option>
-                            <option value="lunch" selected>غداء</option>
-                            <option value="dinner">عشاء</option>
-                            <option value="snacks">وجبات خفيفة</option>
-                        </select>
-                    </div>
-                    <button class="btn-primary-glow full-width-btn" onclick="addAiResultToMeal()">حفظ الوجبة في سجل اليوم</button>
-                </div>
-            </div>
-        </div>
+    <!-- ماسح الباركود وإضافة الوجبة بالوصف -->
+    <div id="barcode-modal" class="modal-overlay">
+      <div class="modal-card-box ai-modal-box">
+        <div class="modal-header-row"><h3>إضافة الطعام</h3><button class="close-modal-x" onclick="closeBarcodeScanner()">&times;</button></div>
+        <div class="form-group-item"><label>مسح باركود المنتج</label><div id="barcode-reader" style="width:100%;min-height:180px"></div><button class="btn-primary-glow full-width-btn" onclick="startBarcodeScan()">تشغيل الكاميرا</button></div>
+        <div class="form-group-item"><label>أو أدخل رقم الباركود</label><input id="barcode-value" inputmode="numeric" placeholder="رقم الباركود"><button class="btn-primary-glow full-width-btn" onclick="lookupBarcode()">بحث عن المنتج</button></div>
+        <hr><div class="form-group-item"><label>إضافة وجبة بالوصف</label><textarea id="meal-description" rows="3" placeholder="مثال: بيضتين وفخذ دجاج ورز 89 قرام"></textarea><button class="btn-primary-glow full-width-btn" onclick="analyzeMealText()">ابحث عن المكونات واحسب القيم</button></div>
+        <div id="meal-text-results" class="hidden"></div>
+      </div>
     </div>
 
     <!-- نافذة منبثقة: تسجيل الوزن -->
@@ -553,6 +510,7 @@
     <!-- نظام التنبيهات Toast -->
     <div id="toast-notification" class="toast-notification">تمت العملية بنجاح</div>
 
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
