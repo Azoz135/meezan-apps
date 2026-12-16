@@ -253,7 +253,7 @@
                     </div>
 
                     <!-- زر تصوير الوجبة العائم -->
-                    <button class="ai-floating-scan-btn" onclick="openBarcodeScanner()">
+                    <button id="barcode-floating-button" type="button" class="ai-floating-scan-btn">
                         <div class="ai-btn-glow"></div>
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                         <span>صوّر وجبتك بالذكاء الاصطناعي 📸</span>
@@ -267,14 +267,14 @@
                         <p>اختر طعامك المفضل أو أنشئ صنفاً خاصاً بك</p>
                     </div>
 
-                    <div class="ai-banner-premium" onclick="openBarcodeScanner()">
+                    <button id="barcode-banner-button" type="button" class="ai-banner-premium">
                         <div class="ai-banner-icon">✨</div>
                         <div class="ai-banner-text">
                             <h4>إضافة الطعام بالباركود أو الوصف</h4>
                             <p>امسح باركود المنتج أو اكتب مكونات وجبتك</p>
                         </div>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-                    </div>
+                    </button>
 
                     <div class="search-input-wrapper">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -396,7 +396,7 @@
                         <div class="form-row-dual"><div class="form-group-item"><label>الوقت</label><input id="reminder-time" type="time"></div><div class="form-group-item"><label>النوع</label><select id="reminder-type"><option value="meal">وجبة</option><option value="water">ماء</option></select></div></div>
                         <button class="btn-primary-glow full-width-btn" onclick="addReminder()">اعتماد المنبه</button><div id="reminders-list" class="history-list-box"></div>
                         <button class="btn-sub-water" onclick="enableNotifications()">تفعيل إشعارات الجهاز</button>
-                        <p class="text-sub-info">تعمل التنبيهات أثناء فتح التطبيق. الإشعار المضمون حتى بعد إغلاقه يحتاج خدمة إشعارات خارجية.</p>
+                        <p class="text-sub-info">تصل الإشعارات أثناء تشغيل التطبيق أو عند عودتك إليه. التنبيه في الخلفية بعد إغلاق التطبيق يتطلب خدمة Push خارجية.</p>
                     </div>
                     <div class="card premium-card settings-group-card">
                         <h3>الأهداف اليومية</h3>
@@ -485,9 +485,9 @@
     <div id="barcode-modal" class="modal-overlay">
       <div class="modal-card-box ai-modal-box">
         <div class="modal-header-row"><h3>إضافة الطعام</h3><button class="close-modal-x" onclick="closeBarcodeScanner()">&times;</button></div>
-        <div class="form-group-item"><label>مسح باركود المنتج</label><div id="barcode-reader" style="width:100%;min-height:180px"></div><button class="btn-primary-glow full-width-btn" onclick="startBarcodeScan()">تشغيل الكاميرا</button></div>
-        <div class="form-group-item"><label>أو أدخل رقم الباركود</label><input id="barcode-value" inputmode="numeric" placeholder="رقم الباركود"><button class="btn-primary-glow full-width-btn" onclick="lookupBarcode()">بحث عن المنتج</button></div>
-        <hr><div class="form-group-item"><label>إضافة وجبة بالوصف</label><textarea id="meal-description" rows="3" placeholder="مثال: بيضتين وفخذ دجاج ورز 89 قرام"></textarea><button class="btn-primary-glow full-width-btn" onclick="analyzeMealText()">ابحث عن المكونات واحسب القيم</button></div>
+        <div class="form-group-item"><label>مسح باركود المنتج</label><div id="barcode-reader" style="width:100%;min-height:180px"></div><button type="button" class="btn-primary-glow full-width-btn" onclick="startBarcodeScan()">تشغيل الكاميرا</button></div>
+        <div class="form-group-item"><label>أو أدخل رقم الباركود</label><input id="barcode-value" inputmode="numeric" placeholder="رقم الباركود"><button type="button" class="btn-primary-glow full-width-btn" onclick="lookupBarcode()">بحث عن المنتج</button></div>
+        <hr><div class="form-group-item"><label>إضافة وجبة بالوصف</label><textarea id="meal-description" rows="3" placeholder="مثال: بيضتين وفخذ دجاج ورز 89 قرام"></textarea><button type="button" class="btn-primary-glow full-width-btn" onclick="analyzeMealText()">ابحث عن المكونات واحسب القيم</button></div>
         <div id="meal-text-results" class="hidden"></div>
       </div>
     </div>
